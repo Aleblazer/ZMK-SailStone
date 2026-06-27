@@ -1,0 +1,9 @@
+config SHIELD_SAILSTONE
+    def_bool $(shields_list_contains,sailstone)
+
+if SHIELD_SAILSTONE
+
+config ZMK_KEYBOARD_NAME
+    default "SailStone"
+
+endif

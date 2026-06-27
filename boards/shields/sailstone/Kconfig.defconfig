@@ -1,0 +1,5 @@
+if SHIELD_SAILSTONE
+
+# Standalone unit — not a split keyboard. (CONFIG_ZMK_SPLIT defaults n.)
+
+endif

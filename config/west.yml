@@ -1,0 +1,26 @@
+manifest:
+  remotes:
+    - name: zmkfirmware
+      url-base: https://github.com/zmkfirmware
+    - name: aleblazer
+      url-base: https://github.com/Aleblazer
+  projects:
+    - name: zmk
+      remote: zmkfirmware
+      revision: main
+      import: app/west.yml
+    # Fork: per-channel report-threshold/settle so the noisy slide-pot input goes
+    # quiet at rest and the unit can idle. Pinned to the commit to bypass the
+    # module cache.
+    - name: zmk-analog-input-driver
+      remote: aleblazer
+      revision: 0cac587
+    # Fork: absolute-axis forwarding + 16-bit axes, and the faders are emitted
+    # entirely under a vendor HID page (0xFF00) so Windows/Steam don't treat the
+    # device as a game controller. Also provides the HID-over-GATT service used
+    # for the BLE connection to the PC app. Pinned to the commit.
+    - name: zmk-hid-io
+      remote: aleblazer
+      revision: 74e3957
+  self:
+    path: config

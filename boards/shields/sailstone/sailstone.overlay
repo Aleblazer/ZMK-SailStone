@@ -1,0 +1,124 @@
+/*
+ * SailStone — standalone 2-fader volume unit on a nice!nano (clone).
+ *
+ * Two 10k slide faders, each wiper to an nRF52840 SAADC pin (outer legs to
+ * 3V3 / GND):
+ *   LEFT  fader -> P0.02 = AIN0 -> joystick X (INPUT_ABS_X)
+ *   RIGHT fader -> P0.29 = AIN5 -> joystick Y (INPUT_ABS_Y)
+ *
+ * Only nRF52840 AIN0..AIN7 (P0.02-05, P0.28-31) are ADC-capable; on a nice!nano
+ * only P0.02 (D19), P0.29 (D20) and P0.31 (D21) are broken out, and P0.31 is the
+ * onboard battery divider — so P0.02 + P0.29 are the two free analog pins.
+ *
+ * The analog-input driver reports the absolute wiper voltage in mV (0..~3300) at
+ * full 16-bit resolution; the PC app applies its own calibration curve. Settle
+ * mode (report-threshold / report-settle-samples) keeps it quiet at rest. The
+ * fwd-to-hid-io processor pushes both axes out the hid-io joystick (usage 2),
+ * which the app reads over BLE (HID-over-GATT) or USB.
+ *
+ * There is no key matrix. ZMK still wants a kscan + keymap, so there's a single
+ * direct-GPIO "key" on a spare, pulled-up pin (P1.00 / D6) bound to &none — it
+ * never fires (floating reads inactive), and it's a ready home for a future wake
+ * / Bluetooth-profile button.
+ */
+
+#include <dt-bindings/zmk/matrix_transform.h>
+#include <zephyr/dt-bindings/adc/adc.h>
+#include <zephyr/dt-bindings/adc/nrf-saadc.h>
+#include <zephyr/dt-bindings/input/input-event-codes.h>
+
+/ {
+    chosen {
+        zmk,kscan = &kscan0;
+        zmk,matrix-transform = &default_transform;
+    };
+
+    default_transform: keymap_transform_0 {
+        compatible = "zmk,matrix-transform";
+        columns = <1>;
+        rows = <1>;
+        map = <RC(0,0)>;
+    };
+
+    /* Phantom 1-key kscan: spare pin, pulled up so floating = inactive. */
+    kscan0: kscan {
+        compatible = "zmk,kscan-gpio-direct";
+        input-gpios = <&gpio1 0 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;  /* P1.00 = D6 */
+        wakeup-source;
+    };
+
+    /* Forward INPUT_EV_ABS events out the HID-IO joystick (usage 2). */
+    zip_fwd_to_hid_io: zip_fwd_to_hid_io {
+        compatible = "zmk,input-processor-fwd-to-hid-io";
+        #input-processor-cells = <0>;
+        usage = <2>;   /* HID_IO_USAGE_FWD_TO_JOYSTICK */
+    };
+
+    fader: analog_input_0 {
+        compatible = "zmk,analog-input";
+        /* 30 Hz is plenty for a volume fader and keeps the BLE report rate low. */
+        sampling-hz = <30>;
+
+        x-ch {
+            io-channels = <&adc 0>;       /* AIN0 = P0.02 (left fader) */
+            mv-mid = <0>;                 /* absolute position, not a centered offset */
+            mv-min-max = <3300>;
+            mv-deadzone = <0>;
+            scale-multiplier = <1>;       /* pass raw mV straight through (no 8-bit crush) */
+            scale-divisor = <1>;
+            evt-type = <INPUT_EV_ABS>;
+            input-code = <INPUT_ABS_X>;
+            report-on-change-only;
+            /* Rest/wake band (~noise floor) + dwell before going quiet; see the
+             * LiberArk68 fader notes. ~10 s of stillness at 30 Hz. */
+            report-threshold = <30>;
+            report-settle-samples = <300>;
+        };
+
+        y-ch {
+            io-channels = <&adc 5>;       /* AIN5 = P0.29 (right fader) */
+            mv-mid = <0>;
+            mv-min-max = <3300>;
+            mv-deadzone = <0>;
+            scale-multiplier = <1>;
+            scale-divisor = <1>;
+            evt-type = <INPUT_EV_ABS>;
+            input-code = <INPUT_ABS_Y>;
+            report-on-change-only;
+            report-threshold = <30>;
+            report-settle-samples = <300>;
+        };
+    };
+
+    fader_listener {
+        compatible = "zmk,input-listener";
+        device = <&fader>;
+        input-processors = <&zip_fwd_to_hid_io>;
+    };
+};
+
+&adc {
+    status = "okay";
+    #address-cells = <1>;
+    #size-cells = <0>;
+
+    channel@0 {
+        reg = <0>;
+        zephyr,gain = "ADC_GAIN_1_6";
+        zephyr,reference = "ADC_REF_INTERNAL";
+        zephyr,acquisition-time = <ADC_ACQ_TIME(ADC_ACQ_TIME_MICROSECONDS, 40)>;
+        zephyr,input-positive = <NRF_SAADC_AIN0>;   /* P0.02 */
+        zephyr,resolution = <12>;
+        zephyr,oversampling = <0>;                  /* nRF52840 SAADC: must be 0 */
+    };
+
+    channel@5 {
+        reg = <5>;
+        zephyr,gain = "ADC_GAIN_1_6";
+        zephyr,reference = "ADC_REF_INTERNAL";
+        zephyr,acquisition-time = <ADC_ACQ_TIME(ADC_ACQ_TIME_MICROSECONDS, 40)>;
+        zephyr,input-positive = <NRF_SAADC_AIN5>;   /* P0.29 */
+        zephyr,resolution = <12>;
+        zephyr,oversampling = <0>;
+    };
+};
