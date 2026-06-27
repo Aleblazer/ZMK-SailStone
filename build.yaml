@@ -1,11 +1,13 @@
 ---
 include:
   # SailStone: standalone 2-fader unit on a nice!nano (clone). BLE + USB HID.
-  - board: nice_nano_v2
+  # Board target is the ZMK hardware-model-v2 id `nice_nano//zmk` (defaults to
+  # revision 2.0.0 = nice!nano v2), not the old `nice_nano_v2`.
+  - board: nice_nano//zmk
     shield: sailstone
     artifact-name: sailstone
   # Settings-wipe image (clears bonds/old HID makeup). Flash, wait ~5s, then
   # re-flash sailstone — same gotcha as LiberArk68 whenever the HID changes.
-  - board: nice_nano_v2
+  - board: nice_nano//zmk
     shield: settings_reset
     artifact-name: settings_reset
