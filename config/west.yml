@@ -21,6 +21,6 @@ manifest:
     # for the BLE connection to the PC app. Pinned to the commit.
     - name: zmk-hid-io
       remote: aleblazer
-      revision: 74e3957
+      revision: 94d7ddc
   self:
     path: config
