@@ -1,0 +1,3 @@
+/* SailStone add-on shield: a 4x VIK fader module (AIN0..AIN3) in VIK1. */
+
+#include "sailstone_vik1.dtsi"

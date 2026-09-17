@@ -1,0 +1,12 @@
+/*
+ * SailStone add-on shield: a 2x VIK fader module (AIN0, AIN1) in VIK1.
+ * AIN2/AIN3 have no pot on a 2x module; left in, they would read a floating
+ * input and keep the module from ever going idle.
+ */
+
+#include "sailstone_vik1.dtsi"
+
+&vik1_faders {
+    /delete-node/ ain2;
+    /delete-node/ ain3;
+};

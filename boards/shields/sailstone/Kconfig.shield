@@ -1,6 +1,20 @@
 config SHIELD_SAILSTONE
     def_bool $(shields_list_contains,sailstone)
 
+# Add-on shields, one per populated VIK slot and module size. Build them
+# alongside the base: shield: sailstone sailstone_vik1_4x sailstone_vik2_2x
+config SHIELD_SAILSTONE_VIK1_2X
+    def_bool $(shields_list_contains,sailstone_vik1_2x)
+
+config SHIELD_SAILSTONE_VIK1_4X
+    def_bool $(shields_list_contains,sailstone_vik1_4x)
+
+config SHIELD_SAILSTONE_VIK2_2X
+    def_bool $(shields_list_contains,sailstone_vik2_2x)
+
+config SHIELD_SAILSTONE_VIK2_4X
+    def_bool $(shields_list_contains,sailstone_vik2_4x)
+
 if SHIELD_SAILSTONE
 
 config ZMK_KEYBOARD_NAME

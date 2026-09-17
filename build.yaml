@@ -1,24 +1,28 @@
 ---
+# SailStone on the Xiao nRF52840 VIK backbone (xiao_ble also covers the Xiao
+# Plus - the modules only use D0-D5, which both boards share).
+#
+# Pick the build matching the module SIZE in each slot: VIK1 holds the 0x48
+# module, VIK2 the 0x49 one. A slot with no module is fine - its analog input
+# fails the setup probe at boot and stays off - so the two-module builds also
+# cover one module in VIK1. What must match is 2x vs 4x: a 2x module in a 4x
+# build leaves AIN2/AIN3 floating, which reads noise and never idles.
 include:
-  # SailStone: standalone 2-fader unit on a nice!nano (clone). BLE + USB HID.
-  # nice!nano v1 and v2 differ in EXT_POWER polarity (v1 = ACTIVE_LOW, v2 =
-  # ACTIVE_HIGH on P0.13), which gates the 3.3V VCC pin that powers the faders --
-  # so the firmware MUST match the board revision or the 3.3V rail comes up
-  # inverted (dead) and the faders read nothing. Build both; flash the one that
-  # matches your board.
-  #   v1 -> nice_nano@1.0.0//zmk     v2 -> nice_nano//zmk (defaults to rev 2.0.0)
-  - board: nice_nano@1.0.0//zmk
-    shield: sailstone
-    artifact-name: sailstone-nicenano-v1
-  - board: nice_nano//zmk
-    shield: sailstone
-    artifact-name: sailstone-nicenano-v2
+  - board: xiao_ble//zmk
+    shield: sailstone sailstone_vik1_4x sailstone_vik2_4x
+    artifact-name: sailstone-vik1_4x-vik2_4x
+  - board: xiao_ble//zmk
+    shield: sailstone sailstone_vik1_4x sailstone_vik2_2x
+    artifact-name: sailstone-vik1_4x-vik2_2x
+  - board: xiao_ble//zmk
+    shield: sailstone sailstone_vik1_2x sailstone_vik2_4x
+    artifact-name: sailstone-vik1_2x-vik2_4x
+  - board: xiao_ble//zmk
+    shield: sailstone sailstone_vik1_2x sailstone_vik2_2x
+    artifact-name: sailstone-vik1_2x-vik2_2x
 
-  # Settings-wipe images (clear bonds/old HID makeup). Flash, wait ~5s, then
-  # re-flash the matching sailstone image. Same gotcha as LiberArk68.
-  - board: nice_nano@1.0.0//zmk
+  # Settings wipe (bonds, old HID makeup). Flash, wait ~5 s, then re-flash the
+  # matching sailstone image. Needed coming from the nice!nano builds.
+  - board: xiao_ble//zmk
     shield: settings_reset
-    artifact-name: settings_reset-nicenano-v1
-  - board: nice_nano//zmk
-    shield: settings_reset
-    artifact-name: settings_reset-nicenano-v2
+    artifact-name: settings_reset

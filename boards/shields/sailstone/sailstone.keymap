@@ -5,7 +5,7 @@
     keymap {
         compatible = "zmk,keymap";
 
-        /* No keys — the single phantom kscan input is unbound. */
+        /* No keys - the mock kscan never reports, so this one slot stays unused. */
         default_layer {
             bindings = <&none>;
         };

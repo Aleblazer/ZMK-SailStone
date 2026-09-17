@@ -1,0 +1,105 @@
+/*
+ * SailStone - shared definitions for VIK fader modules (VikFader 4530/75,
+ * 2x and 4x). Included by sailstone_vik1.dtsi and sailstone_vik2.dtsi.
+ *
+ * Module hardware (VIK-Fader repo):
+ *   ADS1115 on the shared I2C bus; ADDR jumper JP1 (closed) = 0x48, JP2 = 0x49.
+ *   Pots on AIN0..AIN3 (2x modules only use AIN0/AIN1; leave AIN2/AIN3 out of
+ *   the build - they aren't driven by a pot and would read noise).
+ *   Each wiper -> 100R -> AIN, 0.1uF to GND.
+ *   One DMG2305UX P-FET per module switches ALL of its pots' top legs, gate
+ *   driven from VIK GP2 through 1k with a 100k pull-up: ACTIVE LOW.
+ *   ALERT/RDY on VIK GP1 with a 10k pull-up - not used, see below.
+ *
+ * Each populated slot is its own analog-input instance, which buys two things:
+ * each module only powers its own pots while it is being read, and each goes
+ * idle on its own, so moving a fader on one module doesn't speed up the other.
+ * A slot whose module isn't fitted fails its setup probe at boot, logs a
+ * warning and never samples, so a two-module build also runs with one module.
+ *
+ * BATTERY. There is no deep sleep on this unit (no key to wake it), so the
+ * idle sample rate is what the faders cost for as long as the battery lasts.
+ * A 10k pot across 3V3 draws 330 uA while powered, and a module powers all of
+ * its pots for the whole scan. The ADS1115 converts one input at a time, so a
+ * scan is the settle time plus, per channel, a mux write, a conversion at
+ * 860 SPS (1.16 ms) and a few I2C transfers - roughly 1.75 ms each. Estimates:
+ *
+ *                 pots on   scan     per scan    30 Hz     10 Hz    5 Hz
+ *   4x module     1.32 mA   ~9 ms    ~12 uC     ~360 uA   ~120 uA   ~60 uA
+ *   2x module     0.66 mA   ~5.5 ms  ~3.6 uC    ~110 uA    ~36 uA   ~18 uA
+ *
+ * Hence the 5 Hz idle rate: a 4x module sampling at 30 Hz forever would cost
+ * about six times as much. The price is up to 200 ms before the first
+ * movement is noticed; nothing is lost, because the axis is absolute and
+ * catches up on the next sample.
+ *
+ * ALERT/RDY is deliberately left unwired in firmware. Zephyr 4.1's driver can
+ * take it (alert-rdy-gpios), but it would only save one short status poll per
+ * channel, and in conversion-ready mode the ADS1115 asserts the pin LOW at the
+ * end of a single-shot conversion. If that holds between samples, the 10k
+ * pull-up burns ~330 uA continuously - more than the faders themselves.
+ * Without it the comparator thresholds stay at full scale and the pin idles
+ * high at no cost.
+ */
+
+#include <zephyr/dt-bindings/adc/adc.h>
+#include <zephyr/dt-bindings/gpio/gpio.h>
+#include <zephyr/dt-bindings/input/input-event-codes.h>
+
+/*
+ * The ADS1115's single channel config, shared by every input on a module.
+ * Each fader picks its own pin with input-positive, and the driver re-muxes
+ * before every read (sequential-channels), so this must stay channel@0 - the
+ * only channel id the ADS1x1x driver accepts.
+ */
+#define SAILSTONE_ADS1115_CHANNEL0                                             \
+    #io-channel-cells = <1>;                                                   \
+    #address-cells = <1>;                                                      \
+    #size-cells = <0>;                                                         \
+    channel@0 {                                                                \
+        reg = <0>;                                                             \
+        /* Gain 1/2 = +/-4.096 V full scale; the default +/-2.048 V would   */ \
+        /* clip everything above ~62% of travel.                            */ \
+        zephyr,gain = "ADC_GAIN_1_2";                                          \
+        zephyr,reference = "ADC_REF_INTERNAL";                                 \
+        /* Data-rate index, not a time: 7 = 860 SPS, the fastest, which     */ \
+        /* keeps the pots powered for the shortest time.                    */ \
+        zephyr,acquisition-time = <ADC_ACQ_TIME(ADC_ACQ_TIME_TICKS, 7)>;       \
+        zephyr,input-positive = <0>;                                           \
+        zephyr,resolution = <15>;                                              \
+    };
+
+/* Sampling and excitation timing for one module's analog-input instance. */
+#define SAILSTONE_FADER_TIMING                                                 \
+    compatible = "zmk,analog-input";                                           \
+    /* Rate while any fader on the module is moving. */                        \
+    sampling-hz = <30>;                                                        \
+    /* Rate once every fader on the module has settled - see BATTERY. */       \
+    idle-sampling-hz = <5>;                                                    \
+    /* ~5 time constants of 100R + 0.1uF against the pot's 2.5k worst-case  */ \
+    /* source impedance, plus FET turn-on. Paid once per scan.              */ \
+    power-settle-us = <2000>;                                                  \
+    sequential-channels;
+
+/*
+ * One fader: which module ADC and pin it reads, and which report axis it
+ * drives. Reports absolute wiper mV (0..3300), which the PC app calibrates.
+ */
+#define SAILSTONE_FADER(adc, ain, axis)                                        \
+    io-channels = <&adc 0>;                                                    \
+    input-positive = <ain>;                                                    \
+    mv-mid = <0>;                                                              \
+    mv-min-max = <3300>;                                                       \
+    mv-deadzone = <0>;                                                         \
+    scale-multiplier = <1>;                                                    \
+    scale-divisor = <1>;                                                       \
+    evt-type = <INPUT_EV_ABS>;                                                 \
+    input-code = <axis>;                                                       \
+    report-on-change-only;                                                     \
+    /* Rest/wake band. Must sit ABOVE the resting noise, or the counter     */ \
+    /* below keeps resetting and the module never idles. The same module   */ \
+    /* design measured 5-6 mV of swing on LiberArk68; 12 mV settled cleanly. */ \
+    report-threshold = <12>;                                                   \
+    /* 60 samples at 30 Hz = 2 s of stillness before going idle. If it     */ \
+    /* takes much longer than that, the band above is too tight.           */ \
+    report-settle-samples = <60>;

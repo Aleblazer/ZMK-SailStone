@@ -1,0 +1,39 @@
+/*
+ * SailStone - fader module in VIK1: ADS1115 at 0x48, pots gated by
+ * VIK1 GP2 = Xiao D1 = P0.03. Address jumper: JP1 (default, closed).
+ *
+ * Its faders drive report axes 1-4 (AIN0..AIN3 in order). The axes are fixed
+ * per slot rather than packed, so swapping a 2x for a 4x module in one slot
+ * never renumbers the other; the PC app binds each fader by detecting which
+ * axis moves, so unused axes don't matter to it.
+ *
+ * Included by sailstone_vik1_4x.overlay, and by _2x which then drops AIN2/3.
+ */
+
+#include "sailstone_faders.dtsi"
+
+&xiao_i2c {
+    vik1_adc: ads1115@48 {
+        compatible = "ti,ads1115";
+        reg = <0x48>;
+        SAILSTONE_ADS1115_CHANNEL0
+    };
+};
+
+/ {
+    vik1_faders: vik1_faders {
+        SAILSTONE_FADER_TIMING
+        power-gpios = <&xiao_d 1 GPIO_ACTIVE_LOW>;
+
+        ain0 { SAILSTONE_FADER(vik1_adc, 0, INPUT_ABS_X) };
+        ain1 { SAILSTONE_FADER(vik1_adc, 1, INPUT_ABS_Y) };
+        ain2 { SAILSTONE_FADER(vik1_adc, 2, INPUT_ABS_Z) };
+        ain3 { SAILSTONE_FADER(vik1_adc, 3, INPUT_ABS_RX) };
+    };
+
+    vik1_fader_listener {
+        compatible = "zmk,input-listener";
+        device = <&vik1_faders>;
+        input-processors = <&zip_fwd_to_hid_io>;
+    };
+};
